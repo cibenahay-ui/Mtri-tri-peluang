@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>SUPER MARIO: MATH ADVENTURE</title>
+<meta name="claude:search" content="Game edukasi bergaya Super Mario Bros berbahasa Indonesia untuk siswa SMA. Pemain berjalan melewati dunia pixel art dan menjawab soal pilihan ganda Trigonometri dan Peluang, lalu melawan boss terakhir. Mirip game platformer retro dengan skor, koin, dan nyawa.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#1a1a2e;--ink:#fff;--gold:#ffd700;--red:#e52521;--grn:#2ea043;--px:'Press Start 2P',ui-monospace,monospace}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+#app{max-width:900px;margin:0 auto;padding:6px}
+#hud{display:flex;justify-content:space-between;gap:4px;font:10px/1.6 var(--px);background:#000;padding:8px;border:3px solid #fff;flex-wrap:wrap}
+#hud b{color:var(--gold)}
+#mute{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}
+canvas{display:block;width:100%;image-rendering:pixelated;border:3px solid #fff;border-top:0}
+#qp{background:#fff3c4;color:#222;border:4px solid #8b4513;padding:12px;margin-top:6px;border-radius:4px}
+#qp .top{display:flex;justify-content:space-between;font:9px var(--px);margin-bottom:8px}
+#dif{padding:4px 6px;color:#fff;background:var(--grn)}
+#qt{font-size:17px;font-weight:700;margin:6px 0 10px;line-height:1.4}
+.opt,.btn{font:11px/1.5 var(--px);cursor:pointer;border:3px solid #000;box-shadow:0 4px 0 #000;color:#fff;background:var(--red);padding:12px;margin:6px 0;display:block;width:100%;text-align:left}
+.opt{background:#fff;color:#111;font:700 16px system-ui}
+.opt:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.opt.ok{background:#8aff8a}.opt.no{background:#ff9a9a}
+#fb{font-size:15px;line-height:1.5;margin:8px 0;padding:8px;background:#fff;border-left:6px solid var(--grn)}
+#fb.bad{border-color:var(--red)}
+.hidden{display:none!important}
+.scr{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;background:linear-gradient(#5c94fc 60%,#00a800 60%,#00a800 70%,#c84c0c 70%)}
+.scr h1{font:clamp(16px,4.5vw,30px)/1.5 var(--px);color:var(--gold);text-shadow:4px 4px 0 #000,-2px -2px 0 var(--red);margin:6px}
+.scr h2{font:14px/1.6 var(--px);color:#fff;text-shadow:2px 2px 0 #000}
+.menu{width:min(360px,100%)}
+.btn{text-align:center;background:var(--red)}.btn.g{background:var(--grn)}.btn.b{background:#0b4bd8}
+.panel{background:#000c;border:4px solid #fff;padding:14px;max-width:560px;text-align:left;line-height:1.55;font-size:15px;margin:8px 0}
+.panel b{color:var(--gold)}
+#end .panel{text-align:center;font:11px/2.2 var(--px)}
+.pred{font:16px var(--px);color:var(--gold);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.4}}
+.cf{position:fixed;top:-20px;width:10px;height:10px;animation:fall 3s linear infinite;z-index:6}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style></head><body>
+<div id="app">
+ <div id="hud" class="hidden"><span id="hw"></span><span>SKOR <b id="hs">0</b></span><span>KOIN <b id="hc">0</b></span><span id="hl"></span><button id="mute">🔊</button></div>
+ <canvas id="cv" width="640" height="260"></canvas>
+ <div id="qp" class="hidden"><div class="top"><span id="dif"></span><span id="qn"></span></div><div id="qt"></div><div id="ops"></div><div id="fb" class="hidden"></div><button id="nx" class="btn g hidden">LANJUT ▶</button></div>
+</div>
+
+<div id="menu" class="scr"><h1>SUPER MARIO:<br>MATH ADVENTURE</h1>
+ <div style="display:flex;gap:30px;align-items:flex-end"><canvas id="mc1" width="112" height="136" style="width:112px;border:0"></canvas><canvas id="mc2" width="112" height="136" style="width:112px;border:0"></canvas></div>
+ <div class="menu"><button class="btn g" id="bs">START GAME</button><button class="btn b" id="bh">HOW TO PLAY</button><button class="btn" id="bl">LEARNING MATERIAL</button></div></div>
+
+<div id="info" class="scr hidden"><h2 id="it"></h2><div class="panel" id="ib"></div><button class="btn menu" id="ic">KEMBALI</button></div>
+<div id="end" class="scr hidden"><h1 id="et"></h1><div class="panel" id="eb"></div><div class="menu"><button class="btn g" id="pa">PLAY AGAIN</button><button class="btn b" id="bm">BACK TO MENU</button></div></div>
+
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d');
+const W=640,H=260,G=210,MX=110,BWX=750;
+/* ---------- Audio ---------- */
+let AC,muted=false,mi=0,mt;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();music()}catch(e){}}if(AC&&AC.state=='suspended')AC.resume()}
+function tone(f,d,ty='square',v=.06,dl=0){if(!AC||muted)return;try{const t=AC.currentTime+dl,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sfx={coin(){tone(988,.08);tone(1319,.3,'square',.06,.08)},jump(){tone(300,.12);tone(620,.15,'square',.05,.06)},bad(){tone(200,.2,'sawtooth');tone(120,.4,'sawtooth',.06,.2)},hit(){tone(150,.15,'square',.08);tone(90,.3,'sawtooth',.08,.1)},stomp(){tone(420,.08)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.22,'square',.06,i*.15))}};
+const mel=[659,659,0,659,0,523,659,0,784,0,0,0,392,0,0,0,523,0,0,392,0,0,330,0,0,440,0,494,0,466,440,0];
+function music(){clearInterval(mt);mt=setInterval(()=>{const f=mel[mi++%mel.length];if(f)tone(f,.14,'square',.022);if(mi%4==0)tone(mi%8?98:131,.2,'triangle',.05)},170)}
+$('mute').onclick=()=>{ac();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+/* ---------- Sprites ---------- */
+const MAR=["....RRRRR....","...RRRRRRRRR.","...NNNSSNS...","..NSNSSSNSSS.","..NSNNSSSNSSS","..NNSSSSNNNN.","....SSSSSSS..","...RRBRRR....","..RRRBRRBRRR.",".RRRRBBBBRRRR",".SSRBYBBYBRSS",".SSSBBBBBBSSS",".SSBBBBBBBBSS","...BBB..BBB..","..NNN....NNN.",".NNNN....NNNN"];
+const MAR2=MAR.slice(0,13).concat(["....BBBBB....","...NNNNNN....","...NNNNNN...."]);
+const PEA=["....YYYYY....","...YYYYYYY...","...YSSSSSY...","...YSESESY...","...YSSSSSY...","....SSSSS....","...PPPPPPP...","..PPPWPPPPP..","..SPPPPPPPS..","..SPPPPPPPS..","...PPPPPPP...","..PPPPPPPPP..",".PPPPPPPPPPP.","PPPPPPPPPPPPP","PPPPPPPPPPPPP","............."];
+const GOO=["...NNNN...","..NNNNNN..",".NNWNNWNN.","NNNKNNKNNN","NNNNNNNNNN",".NNNNNNNN.","..SSSSSS..",".KKK..KKK.","KKKK..KKKK"];
+const PM={R:'#e52521',B:'#0b4bd8',S:'#ffc89c',N:'#6b3a12',Y:'#ffd700'},PP={Y:'#ffd23a',S:'#ffc89c',E:'#2a6fdb',P:'#ff7eb6',W:'#fff'},PG={N:'#b5651d',K:'#111',W:'#fff',S:'#ffc89c'};
+function spr(c,rows,x,y,s,pal){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch!='.'){c.fillStyle=pal[ch];c.fillRect(x+i*s,y+j*s,s,s)}}})}
+spr($('mc1').getContext('2d'),MAR,4,4,8,PM);spr($('mc2').getContext('2d'),PEA,4,4,8,PP);
+/* ---------- Questions (jawaban benar selalu o[0], diacak saat tampil) ---------- */
+const WORLDS=[
+{n:'WORLD 1',s:'TRIGONOMETRY KINGDOM',sky:'#5c94fc',gr:'#c84c0c',top:'#00a800',qs:[
+{d:'MUDAH',q:'Trigonometri adalah cabang matematika yang mempelajari ...',o:['hubungan antara sudut dan panjang sisi segitiga','luas dan keliling lingkaran','peluang suatu kejadian','barisan dan deret bilangan'],e:'Kata trigonometri berarti "ukuran segitiga": ia menghubungkan sudut dengan perbandingan sisi-sisi segitiga siku-siku.'},
+{d:'MUDAH',q:'Pada segitiga siku-siku dengan sisi 3, 4, dan 5 (5 sisi miring), nilai sin A jika sisi depan sudut A = 3 adalah ...',o:['3/5','4/5','3/4','5/3'],e:'sin = depan/miring = 3/5. (cos = samping/miring = 4/5, tan = depan/samping = 3/4.)'},
+{d:'MUDAH',q:'Jika sin 30° = ...',o:['1/2','1/√2','√3/2','1'],e:'Sudut istimewa: sin 30° = 1/2, sin 45° = 1/√2, sin 60° = √3/2, sin 90° = 1.'},
+{d:'SEDANG',q:'Identitas trigonometri yang benar adalah sin²θ + cos²θ = ...',o:['1','0','2','tan θ'],e:'Dari teorema Pythagoras pada lingkaran satuan: sin²θ + cos²θ = 1 untuk setiap sudut θ.'},
+{d:'SULIT',q:'Sebuah tangga 6 m disandarkan ke dinding dan membentuk sudut 30° dengan tanah. Tinggi ujung tangga dari tanah adalah ...',o:['3 m','3√3 m','6 m','2√3 m'],e:'Tinggi = panjang tangga × sin 30° = 6 × 1/2 = 3 m. Contoh penerapan trigonometri untuk mengukur tinggi.'}]},
+{n:'WORLD 2',s:'PROBABILITY ISLAND',sky:'#7ad7f0',gr:'#d9a441',top:'#f2d27a',qs:[
+{d:'MUDAH',q:'Dua koin dilempar bersamaan. Banyak titik sampel pada ruang sampelnya adalah ...',o:['4','2','3','6'],e:'Ruang sampel S = {AA, AG, GA, GG}, sehingga n(S) = 2 × 2 = 4 titik sampel.'},
+{d:'MUDAH',q:'Sebuah dadu dilempar satu kali. Peluang muncul angka genap adalah ...',o:['1/2','1/6','1/3','2/3'],e:'Kejadian genap = {2, 4, 6}, jadi P = 3/6 = 1/2.'},
+{d:'SEDANG',q:'Peluang besok hujan adalah 0,3. Peluang besok tidak hujan adalah ...',o:['0,7','0,3','0,6','1,3'],e:'Peluang komplemen: P(A\') = 1 − P(A) = 1 − 0,3 = 0,7.'},
+{d:'SEDANG',q:'Sebuah dadu dilempar 60 kali. Frekuensi harapan muncul mata dadu 6 adalah ...',o:['10 kali','6 kali','15 kali','30 kali'],e:'Fh = P × banyak percobaan = 1/6 × 60 = 10 kali.'},
+{d:'SULIT',q:'Dari 52 kartu bridge diambil satu kartu. Peluang terambil kartu As atau King adalah ...',o:['2/13','1/13','4/13','1/26'],e:'As dan King saling lepas: P = 4/52 + 4/52 = 8/52 = 2/13.'}]},
+{n:'WORLD 3',s:'FINAL BOSS CASTLE',sky:'#2a1a3a',gr:'#555',top:'#888',qs:[
+{d:'MUDAH',q:'Nilai cos 60° adalah ...',o:['1/2','√3/2','1/√2','0'],e:'cos 60° = 1/2 (kebalikan dari sin 30° karena sudut saling berkomplemen).'},
+{d:'MUDAH',q:'Kantong berisi 3 bola merah dan 2 bola biru. Peluang terambil bola merah adalah ...',o:['3/5','2/5','3/2','1/5'],e:'P(merah) = banyak bola merah / semua bola = 3/5.'},
+{d:'SEDANG',q:'Nilai tan 60° adalah ...',o:['√3','1/√3','1','√3/2'],e:'tan 60° = sin 60° / cos 60° = (√3/2)/(1/2) = √3.'},
+{d:'SEDANG',q:'Jika sin θ = 3/5 dengan θ sudut lancip, maka cos θ = ...',o:['4/5','3/4','5/4','2/5'],e:'cos²θ = 1 − sin²θ = 1 − 9/25 = 16/25, sehingga cos θ = 4/5.'},
+{d:'SULIT',q:'Dua dadu dilempar bersamaan. Peluang jumlah kedua mata dadu sama dengan 7 adalah ...',o:['1/6','1/9','5/36','7/36'],e:'Pasangan berjumlah 7: (1,6),(2,5),(3,4),(4,3),(5,2),(6,1) = 6. P = 6/36 = 1/6.'}]}];
+/* ---------- State ---------- */
+let S=null;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const bx=k=>480+k*400;
+function newGame(){S={w:0,k:0,lives:3,score:0,coins:0,ok:0,bad:0,q:[],cam:0,mode:'',objs:[],anim:null,hp:5,fx:[],t:0,cur:null,hurt:0,flash:0,banner:0,dy:0,dead:false};startWorld(0)}
+function startWorld(w){S.w=w;S.k=0;S.q=WORLDS[w].qs.slice();S.cam=0;S.anim=null;S.fx=[];S.banner=110;S.mode='walk';S.objs=[];
+ for(let x=200;x<(w<2?bx(4)+150:330);x+=rnd(75,150)){
+  if(w<2&&[0,1,2,3,4].some(k=>Math.abs(x-bx(k))<170))continue;
+  const r=Math.random();
+  if(w==2||r>.6)S.objs.push({t:'c',x,w:20,y:G-rnd(50,90)});
+  else if(r<.38)S.objs.push({t:'g',x,w:30});else S.objs.push({t:'p',x,w:36});}
+ $('qp').classList.add('hidden');upd()}
+function upd(){$('hw').textContent=WORLDS[S.w].n;$('hs').textContent=S.score;$('hc').textContent=S.coins;$('hl').innerHTML='<b>'+'♥'.repeat(S.lives)+'</b>'+'♡'.repeat(3-S.lives)}
+const tgt=()=>S.w==2?300:bx(S.k)-60-MX;
+/* ---------- Loop ---------- */
+function update(k){S.t+=k;if(S.hurt>0)S.hurt-=k;if(S.flash>0)S.flash-=k;
+ if(S.banner>0){S.banner-=k;return}
+ let dy=0;
+ if(S.mode=='walk'){
+  if(S.cam<tgt())S.cam=Math.min(tgt(),S.cam+2.4*k);else{S.mode='ask';showQ()}
+  for(const o of S.objs){const d=o.x+o.w/2-(S.cam+MX);
+   if(o.t=='c'){if(!o.got&&d<5){o.got=1;S.coins++;S.score+=10;sfx.coin();upd()}continue}
+   const R=o.t=='p'?58:42,Hh=o.t=='p'?76:48;
+   if(Math.abs(d)<R){const p=(R-d)/(2*R);dy=Math.max(dy,Math.sin(Math.PI*p)*Hh);if(p>.5&&!o.dead&&o.t=='g'){o.dead=1;sfx.stomp()}if(!o.j){o.j=1;sfx.jump()}}}}
+ if(S.anim){S.anim.t+=k;const p=S.anim.t/45;if(S.anim.type=='bump'&&p<1)dy=Math.max(dy,Math.sin(Math.PI*p)*70);if(S.anim.t>90)S.anim=null}
+ S.dy=dy;
+ for(const f of S.fx){f.x+=f.vx*k;
+  if(f.o=='m'&&f.x>=BWX-S.cam-20){f.dead=1;S.flash=25;sfx.hit()}
+  if(f.o=='b'&&f.x<=MX+20){f.dead=1;S.hurt=45;sfx.bad()}}
+ S.fx=S.fx.filter(f=>!f.dead)}
+let last=0;
+function loop(ts){const k=Math.min(40,ts-(last||ts))/16.7;last=ts;if(S&&S.mode&&S.mode!='over'){update(k);draw()}requestAnimationFrame(loop)}
+/* ---------- Drawing ---------- */
+function cloud(x,y){cx.fillStyle='#fff';cx.fillRect(x,y+8,60,16);cx.fillRect(x+10,y,36,24);cx.fillRect(x+40,y+4,24,20)}
+function draw(){const w=WORLDS[S.w],cam=S.cam;
+ cx.fillStyle=w.sky;cx.fillRect(0,0,W,H);
+ if(S.w<2){for(let i=0;i<6;i++)cloud(((i*220-cam*.3)%1100+1100)%1100-100,20+(i%3)*28);
+  cx.fillStyle=S.w?'#e8c070':'#38b838';for(let i=0;i<5;i++){const x=((i*300-cam*.5)%1500+1500)%1500-150;cx.beginPath();cx.moveTo(x,G);cx.lineTo(x+70,G-70);cx.lineTo(x+140,G);cx.fill()}}
+ else{cx.fillStyle='#ffd700';for(let i=0;i<25;i++)cx.fillRect((i*97)%W,(i*53)%120,2,2);cx.fillStyle='#3a2a4a';for(let i=0;i<8;i++)cx.fillRect(((i*120-cam*.4)%960+960)%960-60,60+(i%2)*30,60,G-60-(i%2)*30)}
+ cx.fillStyle=w.top;cx.fillRect(0,G,W,8);cx.fillStyle=w.gr;cx.fillRect(0,G+8,W,H);cx.fillStyle='#0004';
+ for(let x=-(cam%32);x<W;x+=32){cx.fillRect(x,G+8,2,H);}for(let y=G+24;y<H;y+=16)cx.fillRect(0,y,W,2);
+ if(S.w<2)for(let k=0;k<5;k++){const x=bx(k)-cam;if(x<-40||x>W)continue;const used=k<S.k||(k==S.k&&S.anim&&S.anim.type=='bump'&&S.anim.t>20),sh=S.anim&&S.anim.type=='hurt'&&k==S.k?Math.sin(S.t)*3:0,y=G-100+sh;
+  cx.fillStyle=used?'#8b5a2b':'#ffb000';cx.fillRect(x,y,34,34);cx.strokeStyle='#000';cx.lineWidth=2;cx.strokeRect(x,y,34,34);
+  if(!used){cx.fillStyle='#000';cx.font='18px "Press Start 2P",monospace';cx.fillText('?',x+8,y+25)}
+  if(k==S.k&&S.anim&&S.anim.type=='bump'&&S.anim.t>20&&S.anim.t<70){cx.fillStyle='#ffd700';cx.fillRect(x+10,y-10-(S.anim.t-20)*1.1,14,18);cx.fillStyle='#000';cx.fillText('+100',x-8,y-30-(S.anim.t-20)*.3)}}
+ for(const o of S.objs){const x=o.x-cam;if(x<-60||x>W+20)continue;
+  if(o.t=='p'){cx.fillStyle='#1fa51f';cx.fillRect(x,G-44,36,44);cx.fillStyle='#38d038';cx.fillRect(x-3,G-44,42,14);cx.fillStyle='#000';cx.strokeRect(x-3,G-44,42,14)}
+  else if(o.t=='g'){if(o.dead){cx.fillStyle='#b5651d';cx.fillRect(x,G-8,30,8)}else spr(cx,GOO,x,G-27+Math.round(Math.sin(S.t/6)),3,PG)}
+  else if(!o.got){const wd=Math.abs(Math.cos(S.t/10))*14+3;cx.fillStyle='#ffd700';cx.fillRect(x+10-wd/2,o.y,wd,18);cx.strokeStyle='#a60';cx.lineWidth=1;cx.strokeRect(x+10-wd/2,o.y,wd,18)}}
+ if(S.w==2){const x=BWX-cam;boss(x);spr(cx,PEA,x+125,G-48,3,PP);cx.fillStyle='#fff';cx.font='8px "Press Start 2P",monospace';cx.fillText('HELP!',x+128,G-56)}
+ for(const f of S.fx){cx.fillStyle=f.o=='m'?'#ff8a00':'#ff2a2a';cx.beginPath();cx.arc(f.x,f.y,8,0,7);cx.fill();cx.fillStyle='#ffe066';cx.beginPath();cx.arc(f.x,f.y,4,0,7);cx.fill()}
+ if(!(S.hurt>0&&Math.floor(S.hurt/4)%2)){const wk=S.mode=='walk'&&S.banner<=0&&S.cam<tgt();spr(cx,wk&&Math.floor(S.t/6)%2?MAR2:MAR,MX-13,G-32-S.dy,2,PM)}
+ if(S.banner>0){cx.fillStyle='#000a';cx.fillRect(0,70,W,90);cx.textAlign='center';cx.fillStyle='#ffd700';cx.font='20px "Press Start 2P",monospace';cx.fillText(w.n,W/2,108);cx.fillStyle='#fff';cx.font='12px "Press Start 2P",monospace';cx.fillText(w.s,W/2,138);cx.textAlign='left'}}
+function boss(x){if(S.dead){cx.globalAlpha=Math.max(0,1-(S.t-S.dead)/60)}
+ if(S.flash>0&&Math.floor(S.flash/3)%2)cx.globalAlpha=.35;
+ const y=G;cx.fillStyle='#2e9b3a';cx.fillRect(x+10,y-80,80,60);cx.fillStyle='#f6e08a';cx.fillRect(x+55,y-70,35,50);
+ cx.fillStyle='#ddd';for(let i=0;i<4;i++){cx.beginPath();cx.moveTo(x+14+i*20,y-80);cx.lineTo(x+24+i*20,y-98);cx.lineTo(x+34+i*20,y-80);cx.fill()}
+ cx.fillStyle='#e8a317';cx.fillRect(x-22,y-112,58,44);cx.fillStyle='#d22';cx.fillRect(x-22,y-120,58,10);
+ cx.fillStyle='#fff';cx.fillRect(x-10,y-100,12,12);cx.fillRect(x+12,y-100,12,12);cx.fillStyle='#000';cx.fillRect(x-8,y-96,6,8);cx.fillRect(x+14,y-96,6,8);
+ cx.fillRect(x-14,y-80,40,5);cx.fillStyle='#fff';cx.fillRect(x-10,y-80,6,6);cx.fillRect(x+10,y-80,6,6);
+ cx.fillStyle='#e8a317';cx.fillRect(x+14,y-22,26,22);cx.fillRect(x+62,y-22,26,22);cx.fillStyle='#fff';cx.fillRect(x-24,y-128,8,12);cx.fillRect(x+28,y-128,8,12);
+ cx.globalAlpha=1;
+ for(let i=0;i<5;i++){cx.fillStyle=i<S.hp?'#e52521':'#444';cx.fillRect(x-20+i*24,y-148,20,8)}
+ cx.fillStyle='#fff';cx.font='8px "Press Start 2P",monospace';cx.fillText('BOWSER',x+8,y-154)}
+/* ---------- Soal & jawaban ---------- */
+function showQ(){const w=S.w;S.cur=w==2?S.q[0]:S.q[S.k];const c=S.cur;
+ const op=c.o.map((t,i)=>({t,c:!i}));for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[op[i],op[j]]=[op[j],op[i]]}
+ $('dif').textContent=c.d;$('dif').style.background={MUDAH:'#2ea043',SEDANG:'#d98c00',SULIT:'#c62828'}[c.d];
+ $('qn').textContent=w==2?'BOSS HP '+S.hp+'/5':'SOAL '+(S.k+1)+'/5';$('qt').textContent=c.q;
+ const ops=$('ops');ops.innerHTML='';
+ op.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';b.textContent='ABCD'[i]+'. '+o.t;b.onclick=()=>answer(b,o.c);b.dataset.c=o.c?1:'';ops.appendChild(b)});
+ $('fb').classList.add('hidden');$('nx').classList.add('hidden');$('qp').classList.remove('hidden');
+ $('qp').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function answer(btn,ok){ac();document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;b.style.pointerEvents='none';if(b.dataset.c)b.classList.add('ok')});
+ const fb=$('fb'),boss=S.w==2;fb.classList.remove('hidden','bad');
+ if(ok){S.ok++;S.coins+=100;S.score+=100;sfx.jump();setTimeout(sfx.coin,350);fb.innerHTML='✅ <b>BENAR!</b> +100 koin. '+S.cur.e;
+  if(boss){S.hp--;S.fx.push({x:MX+20,y:G-24,vx:6,o:'m'});S.q.shift()}else S.anim={type:'bump',t:0}}
+ else{S.bad++;S.lives--;btn.classList.add('no');fb.classList.add('bad');fb.innerHTML='❌ <b>SALAH!</b> −1 nyawa. '+S.cur.e;
+  if(boss){S.fx.push({x:BWX-S.cam-30,y:G-30,vx:-5,o:'b'});S.q.push(S.q.shift())}else{S.hurt=45;sfx.bad();S.anim={type:'hurt',t:0}}}
+ upd();$('nx').textContent=S.lives<=0?'LIHAT HASIL ▶':'LANJUT ▶';$('nx').classList.remove('hidden');$('nx').scrollIntoView({behavior:'smooth',block:'nearest'})}
+$('nx').onclick=()=>{ac();$('qp').classList.add('hidden');
+ if(S.lives<=0){S.mode='';return endGame(false)}
+ if(S.w==2){if(!S.q.length){S.mode='win';S.dead=S.t;sfx.win();return setTimeout(()=>endGame(true),2000)}S.mode='ask';return showQ()}
+ S.k++;if(S.k>=5){startWorld(S.w+1)}else S.mode='walk'};
+/* ---------- Hasil ---------- */
+function endGame(win){const n=S.ok+S.bad,pct=n?Math.round(S.ok/n*100):0;
+ const pr=pct>=90?'Math Champion!':pct>=75?'Math Explorer!':pct>=60?'Math Beginner!':'Try Again!';
+ $('et').textContent=win?'CONGRATULATIONS! YOU ARE THE MATH CHAMPION!':'GAME OVER';
+ $('eb').innerHTML=(win?'🏆 Bowser kalah, Putri Peach selamat! 🏆<br>':'Nyawa habis, ayo coba lagi!<br>')+'NILAI: '+pct+'/100<br>SKOR: '+S.score+'<br>TOTAL KOIN: '+S.coins+'<br>BENAR: '+S.ok+' | SALAH: '+S.bad+'<br><span class="pred">'+pr+'</span>';
+ document.querySelectorAll('.cf').forEach(e=>e.remove());
+ if(win)for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';c.style.cssText='left:'+Math.random()*100+'%;background:'+['#e52521','#ffd700','#2ea043','#0b4bd8','#ff7eb6'][i%5]+';animation-delay:'+Math.random()*3+'s;animation-duration:'+(2+Math.random()*2)+'s';document.body.appendChild(c)}
+ $('hud').classList.add('hidden');cv.classList.add('hidden');$('end').classList.remove('hidden')}
+/* ---------- Menu ---------- */
+const INFO={how:['HOW TO PLAY','<b>Tujuan:</b> bantu Mario menyelamatkan Putri Peach!<br><br>• Mario berjalan otomatis dan melompati rintangan.<br>• Di tiap blok <b>?</b> kamu harus menjawab soal pilihan ganda.<br>• Jawaban benar = <b>+100 koin</b>. Salah = <b>−1 nyawa</b> (total 3 nyawa).<br>• Penjelasan singkat muncul setelah setiap jawaban.<br>• World 3: jawaban benar mengurangi HP Bowser. Jawaban salah membuat soal diulang.<br>• Nyawa habis = Game Over. Ikon 🔊 untuk musik.'],
+learn:['LEARNING MATERIAL','<b>TRIGONOMETRI</b><br>• sin = depan/miring, cos = samping/miring, tan = depan/samping<br>• Sudut istimewa: sin 30°=1/2, sin 45°=1/√2, sin 60°=√3/2, sin 90°=1<br>• cos 0°=1, cos 30°=√3/2, cos 45°=1/√2, cos 60°=1/2, cos 90°=0<br>• tan 30°=1/√3, tan 45°=1, tan 60°=√3<br>• Identitas: sin²θ + cos²θ = 1; tan θ = sin θ / cos θ<br>• Terapan: mengukur tinggi gedung, pohon, atau tangga.<br><br><b>PELUANG</b><br>• Ruang sampel (S): semua hasil mungkin; titik sampel: tiap hasil.<br>• P(A) = n(A) / n(S)<br>• Komplemen: P(A\') = 1 − P(A)<br>• Frekuensi harapan: Fh = P(A) × banyak percobaan<br>• Saling lepas: P(A∪B) = P(A) + P(B)']};
+function show(id){['menu','info','end'].forEach(i=>$(i).classList.toggle('hidden',i!=id))}
+function openInfo(k){ac();$('it').textContent=INFO[k][0];$('ib').innerHTML=INFO[k][1];show('info')}
+$('bh').onclick=()=>openInfo('how');$('bl').onclick=()=>openInfo('learn');$('ic').onclick=()=>show('menu');
+function go(){ac();show('');document.querySelectorAll('.cf').forEach(e=>e.remove());$('hud').classList.remove('hidden');cv.classList.remove('hidden');newGame()}
+$('bs').onclick=go;$('pa').onclick=go;
+$('bm').onclick=()=>{ac();document.querySelectorAll('.cf').forEach(e=>e.remove());S=null;cv.classList.add('hidden');show('menu')};
+cv.classList.add('hidden');requestAnimationFrame(loop);
+</script></body></html>
